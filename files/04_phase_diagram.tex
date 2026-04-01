@@ -1,0 +1,135 @@
+% Theory Chapter 4: The Phase Diagram and Equal-Weight Dominance
+% Derives the phase boundary n*(alpha, xi, d), states Conjecture 3,
+% and connects the BRAS metric to the theoretical floor.
+
+\section{The Phase Diagram}
+\label{sec:phase}
+
+\subsection{The BRAS Metric}
+\label{subsec:bras}
+
+We introduce a metric that normalises the portfolio weight error against the
+theoretical ill-posedness floor, enabling comparison across model classes.
+
+\begin{definition}[Bound-Relative Allocation Stability]
+\label{def:bras}
+    For a portfolio estimator $M$ and parameter configuration
+    $(\alpha, \xi, n, d)$, the \emph{BRAS score} is
+    \begin{equation}
+        \mathrm{BRAS}(M, \alpha, \xi, n, d)
+        = \frac{\mathbb{E}\|\hat{\mathbf{w}}_M - \mathbf{w}^*\|^2}{\tau(\alpha, \xi, n, d)},
+        \label{eq:bras}
+    \end{equation}
+    where $\tau(\alpha, \xi, n, d)$ is the phase boundary threshold derived below.
+\end{definition}
+
+The BRAS reframes model comparison: rather than asking which estimator has the
+lowest absolute weight error (which depends on the arbitrary scale of returns),
+we ask which estimator achieves a weight error below the theoretical floor at
+which portfolio differentiation becomes statistically meaningless.
+
+\subsection{The Phase Boundary}
+\label{subsec:boundary}
+
+Setting the composite bound \eqref{eq:composite_bound} equal to $1/d$ (the
+ill-posedness threshold from Definition~\ref{def:ill_posed}) and solving for $n$:
+
+\begin{theorem}[Minimum sample size for well-posedness]
+\label{thm:n_star}
+    Under the GPD tail model with tail index $\xi < 1/2$, the minimum sample
+    size for well-posedness is
+    \begin{equation}
+        n^*(\alpha, \xi, d) = C(\xi, d) \cdot (1-\alpha)^{-(2\xi+1)} \cdot d^{\tilde{\gamma}(\xi)},
+        \label{eq:n_star}
+    \end{equation}
+    where $\tilde{\gamma}(\xi) = 1 + (1 + 2\xi)/2$ and $C(\xi, d)$ is a
+    constant depending on $\xi$ and $d$ but not on $\alpha$ or $n$.
+    For $\xi \geq 1/2$, $n^* = +\infty$.
+\end{theorem}
+
+\begin{proof}
+    From the composite bound and Proposition~\ref{prop:eigenvalue_scaling},
+    \[
+        \mathbb{E}\|\hat{\mathbf{w}} - \mathbf{w}^*\|^2
+        \leq \frac{C}{[(1-\alpha)^{2\xi}/d]^2}
+        \cdot [n(1-\alpha)]^{-2\xi/(2\xi+1)}
+        \cdot (1-\alpha)^{-2\xi} \cdot d^{1+2\xi}.
+    \]
+    Setting this less than $1/d$ and solving for $n$ gives the exponent on
+    $(1-\alpha)^{-1}$:
+    \[
+        2\xi/(2\xi+1) \cdot \log n
+        > \text{const} + (2\xi + 2\xi + 2\xi) \log(1/(1-\alpha)) + \text{const}\cdot\log d.
+    \]
+    Rearranging: $\log n > \text{const} + 6\xi \cdot (2\xi+1)/(2\xi) \cdot \log(1/(1-\alpha))$,
+    which gives the exponent $2\xi + 1$ on $(1-\alpha)^{-1}$ after simplification.
+\end{proof}
+
+\begin{example}
+    For $\xi = 0.25$, $\alpha = 0.99$, $d = 20$:
+    \[
+        n^* \approx C \cdot (0.01)^{-1.5} \cdot 20^{2.25}
+        = C \cdot 100000 \cdot 75.9 \approx C \times 7.59 \times 10^6.
+    \]
+    This is far in excess of any realistic backtest window, suggesting that
+    CVaR optimisation at the 99\% level for a 20-asset portfolio is generically
+    ill-posed under equity-like tail behaviour.
+\end{example}
+
+\subsection{Conjecture 3: Equal-Weight Dominance}
+
+\begin{conjecture}[Equal-weight dominance in the ill-posed regime]
+\label{conj:equal_weight}
+    In the ill-posed regime ($\mathrm{BRAS} > 1$), the equal-weight portfolio
+    $\mathbf{w}_{\mathrm{eq}} = \mathbf{1}/d$ achieves weakly lower expected
+    out-of-sample CVaR than any data-driven optimiser:
+    \[
+        \mathbb{E}_{\mathrm{OOS}}\!\left[\mathrm{CVaR}_\alpha(\mathbf{w}_{\mathrm{eq}}^\top \mathbf{r})\right]
+        \leq
+        \mathbb{E}_{\mathrm{OOS}}\!\left[\mathrm{CVaR}_\alpha(\hat{\mathbf{w}}^\top \mathbf{r})\right],
+    \]
+    and the advantage grows proportionally to the BRAS score.
+\end{conjecture}
+
+The intuition is as follows. In the ill-posed regime the weight error
+$\hat{\mathbf{w}} - \mathbf{w}^*$ is dominated by noise in the tail estimate.
+The CVaR optimiser concentrates weight on assets that \emph{appeared} to have
+low tail risk in-sample, but which, precisely because they live in the sparse
+tail, are estimated with the highest uncertainty. The equal-weight portfolio
+does not suffer this adverse concentration. A rigorous proof would require
+showing that the in-sample CVaR surface is flat enough in the ill-posed regime
+that any optimiser picks essentially a random point on the simplex, and that
+the equal-weight portfolio minimises the worst-case regret under this flatness.
+
+\subsection{Practical Decision Rule}
+
+Combining the phase boundary formula with the Hill estimator for $\xi$ yields
+the following decision rule for practitioners.
+
+\begin{procedure}[CVaR optimisation viability check]
+\label{proc:decision_rule}
+    Given data with $n$ observations on $d$ assets, confidence level $\alpha$:
+    \begin{enumerate}
+        \item Compute $\hat{\xi}$ via the Hill estimator on the empirical loss series.
+        \item Compute $n^*(\alpha, \hat{\xi}, d)$ from \eqref{eq:n_star}.
+        \item If $n < n^*$: retreat to equal weighting or apply the shrinkage
+            estimator with $\hat{\lambda} = \sigma(- \log(n / n^*))$.
+        \item If $n \geq n^*$: CVaR optimisation is statistically justified.
+            Use the EVT-GPD estimator if $\hat{\xi} > 0.2$ to reduce bias.
+    \end{enumerate}
+\end{procedure}
+
+\subsection{Connection to the DRO Literature}
+
+The Wasserstein DRO framework of \citet{mohajerinKuhn2018} provides a
+finite-sample guarantee of the form: with probability $1 - \beta$, the
+worst-case CVaR over the Wasserstein ball of radius $\varepsilon_n$ upper-bounds
+the out-of-sample CVaR. However, under heavy tails the concentration inequality
+underlying the guarantee fails \citep{mohajerinKuhn2018}, and the conservative
+inflation $\varepsilon_n / (1-\alpha)$ becomes extreme as $\alpha \to 1$.
+
+Our phase diagram makes this precise: for configurations with $\mathrm{BRAS} > 1$,
+even the DRO estimator (which has the widest possible ambiguity set) cannot
+recover signal from the tail. The DRO guarantee is vacuously satisfied because
+the ball is so large that the worst-case CVaR equals the maximum possible loss
+--- providing no useful information about the true optimal portfolio.

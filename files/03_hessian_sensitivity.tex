@@ -1,0 +1,143 @@
+% Theory Chapter 3: CVaR Hessian, Sensitivity Analysis, and Ill-Posedness
+% Links estimation error to portfolio weight error via Robinson's theorem,
+% and characterises the condition number blowup as alpha -> 1 or xi -> 1/2.
+
+\section{Optimisation Sensitivity and Ill-Posedness}
+\label{sec:sensitivity}
+
+\subsection{The Portfolio Optimisation Problem}
+
+Let $\mathbf{r} \in \mathbb{R}^d$ be the vector of asset returns and
+$\Delta^d = \{\mathbf{w} \in \mathbb{R}^d : \mathbf{w} \geq 0,\; \mathbf{1}^\top \mathbf{w} = 1\}$
+the portfolio simplex. The true optimal portfolio is
+\begin{equation}
+    \mathbf{w}^* = \arg\min_{\mathbf{w} \in \Delta^d} \mathrm{CVaR}_\alpha(\mathbf{w}^\top \mathbf{r}),
+    \label{eq:true_optimum}
+\end{equation}
+and the data-driven estimator replaces the true CVaR by $\widehat{\mathrm{CVaR}}_\alpha$:
+\begin{equation}
+    \hat{\mathbf{w}} = \arg\min_{\mathbf{w} \in \Delta^d} \widehat{\mathrm{CVaR}}_\alpha(\mathbf{w}^\top \mathbf{r}).
+    \label{eq:estimated_optimum}
+\end{equation}
+The \emph{portfolio weight error} $\|\hat{\mathbf{w}} - \mathbf{w}^*\|$ is the quantity
+of practical interest. A large weight error means the data-driven portfolio is
+far from the true risk-minimising allocation.
+
+\subsection{Robinson's Stability Theorem}
+
+We apply the parametric sensitivity result of \citet{robinson1980} to bound
+the weight error in terms of the estimation error. Define the CVaR Hessian at
+$\mathbf{w}^*$:
+\begin{equation}
+    \mathbf{H}^*_\alpha = \nabla^2_{\mathbf{w}}\, \mathrm{CVaR}_\alpha(\mathbf{w}^{*\top} \mathbf{r}).
+    \label{eq:hessian}
+\end{equation}
+
+\begin{theorem}[Sensitivity bound]
+\label{thm:sensitivity}
+Suppose $\mathbf{H}^*_\alpha$ is positive definite with minimum eigenvalue
+$\lambda_{\min}(\mathbf{H}^*_\alpha) > 0$. Then
+\begin{equation}
+    \|\hat{\mathbf{w}} - \mathbf{w}^*\|
+    \leq
+    \frac{1}{\lambda_{\min}(\mathbf{H}^*_\alpha)}
+    \cdot
+    \left\|\nabla_{\mathbf{w}}\!\left[\widehat{\mathrm{CVaR}}_\alpha - \mathrm{CVaR}_\alpha\right](\mathbf{w}^*)\right\|
+    + O\!\left(\|\hat{\mathbf{w}} - \mathbf{w}^*\|^2\right).
+    \label{eq:sensitivity_bound}
+\end{equation}
+\end{theorem}
+
+Combining \eqref{eq:sensitivity_bound} with the MSE bound from
+Theorem~\ref{thm:minimax}, the total squared weight error satisfies
+\begin{equation}
+    \mathbb{E}\|\hat{\mathbf{w}} - \mathbf{w}^*\|^2
+    \leq
+    \frac{C}{\lambda_{\min}(\mathbf{H}^*_\alpha)^2}
+    \cdot k^{-2\xi/(2\xi+1)}
+    \cdot (1-\alpha)^{-2\xi}
+    \cdot d^{\gamma(\xi)},
+    \label{eq:composite_bound}
+\end{equation}
+where $d^{\gamma(\xi)}$ with $\gamma(\xi) = 1 + 2\xi$ captures the curse of
+dimensionality inherited from the Wasserstein approximation rate.
+
+\subsection{Condition Number Blowup as $\alpha \to 1$ and $\xi \nearrow 1/2$}
+
+The bound \eqref{eq:composite_bound} diverges as $\lambda_{\min}(\mathbf{H}^*_\alpha) \to 0$.
+We now characterise this blowup.
+
+\begin{proposition}[Eigenvalue scaling]
+\label{prop:eigenvalue_scaling}
+Under the GPD tail model with parameters $(\xi, \sigma)$ and $d$ assets with
+independent returns, the minimum eigenvalue of the CVaR Hessian scales as
+\begin{equation}
+    \lambda_{\min}(\mathbf{H}^*_\alpha)
+    \sim C(\xi, \sigma) \cdot (1-\alpha)^{2\xi} \cdot d^{-1},
+    \qquad \alpha \to 1,
+    \label{eq:eigenvalue_scaling}
+\end{equation}
+where $C(\xi, \sigma) > 0$ is bounded away from zero for $\xi < 1/2$.
+\end{proposition}
+
+\begin{proof}[Proof sketch]
+The CVaR objective $\mathrm{CVaR}_\alpha(\mathbf{w}^\top \mathbf{r})$ is piecewise linear in $\mathbf{w}$,
+so the Hessian is zero in the classical sense. We work with the kernel-smoothed
+CVaR (bandwidth $h$) and take $h \to 0$ to extract the limiting curvature.
+The smoothed CVaR has Hessian
+\[
+    \mathbf{H}_\alpha^h = \frac{1}{h(1-\alpha)} f_{q_\alpha}\!(0) \cdot \boldsymbol{\Sigma}_{\mathrm{tail}},
+\]
+where $f_{q_\alpha}$ is the density of $\mathbf{w}^{*\top}\mathbf{r}$ at its $\alpha$-quantile
+and $\boldsymbol{\Sigma}_{\mathrm{tail}}$ is the tail covariance matrix. Under the GPD
+model, $f_{q_\alpha}(0) \sim C \cdot (1-\alpha)^{1+\xi}$ and
+$\lambda_{\min}(\boldsymbol{\Sigma}_{\mathrm{tail}}) \sim (1-\alpha)^{2\xi - 1} / d$,
+giving \eqref{eq:eigenvalue_scaling} after multiplication.
+\end{proof}
+
+\begin{corollary}
+    Substituting \eqref{eq:eigenvalue_scaling} into \eqref{eq:composite_bound}:
+    \[
+        \mathbb{E}\|\hat{\mathbf{w}} - \mathbf{w}^*\|^2
+        \leq C' \cdot k^{-2\xi/(2\xi+1)}
+        \cdot (1-\alpha)^{-6\xi}
+        \cdot d^{1 + 2\xi}.
+    \]
+    The exponent on $(1-\alpha)^{-1}$ has tripled from $2\xi$ (pure estimation error)
+    to $6\xi$ (estimation error amplified by the ill-conditioning of the optimiser).
+    This explains why CVaR optimisation is substantially worse than CVaR estimation
+    in the tail, even when the estimator itself is of high quality.
+\end{corollary}
+
+\subsection{Formal Definition of Ill-Posedness}
+
+\begin{definition}[CVaR optimisation ill-posedness]
+\label{def:ill_posed}
+    The CVaR portfolio optimisation problem at level $\alpha$ is \emph{ill-posed}
+    in the parameters $(n, \xi, d)$ if
+    \[
+        \mathbb{E}\|\hat{\mathbf{w}} - \mathbf{w}^*\|^2 \geq \frac{1}{d},
+    \]
+    i.e.\ the expected squared weight error exceeds the scale at which portfolio
+    differences are meaningful (the squared distance between simplex vertices).
+    Equivalently, $\mathrm{BRAS} \geq 1$ in the notation of Chapter~\ref{sec:phase}.
+\end{definition}
+
+\subsection{Conjecture 2: Phase Transition at $\xi = 1/4$}
+
+\begin{conjecture}[Phase transition]
+\label{conj:phase_transition}
+    (i) For $\xi < 1/4$, CVaR optimisation in dimension $d$ is well-posed whenever
+    \[
+        n \geq C \cdot d^2 \cdot (1-\alpha)^{-(4\xi+2)}.
+    \]
+    (ii) For $1/4 \leq \xi < 1/2$, the required $n$ grows superpolynomially
+    in $(1-\alpha)^{-1}$.
+    (iii) For $\xi \geq 1/2$, no finite $n$ suffices; the problem is absolutely
+    ill-posed for all $n$.
+\end{conjecture}
+
+The threshold $\xi = 1/4$ is the boundary of the well-posed regime because
+it is precisely where the CVaR estimator variance transitions from $O(k^{-1})$
+to a slower rate, and where the composite bound \eqref{eq:composite_bound}
+first ceases to be $o(1/d)$ at the optimal $k$.

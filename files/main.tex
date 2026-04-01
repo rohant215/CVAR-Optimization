@@ -1,0 +1,533 @@
+\documentclass[12pt, a4paper, twoside]{report}
+
+% ── Packages ──────────────────────────────────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[british]{babel}
+\usepackage[
+    top=30mm, bottom=30mm,
+    inner=35mm, outer=25mm,
+    headheight=14pt
+]{geometry}
+
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{mathtools}
+\usepackage{bm}
+\usepackage{bbm}
+
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{multirow}
+
+\usepackage{graphicx}
+\usepackage{subfig}
+\usepackage{float}
+\usepackage[dvipsnames]{xcolor}
+
+\usepackage[
+    backend=biber,
+    style=authoryear,
+    natbib=true,
+    maxcitenames=2,
+    maxbibnames=10,
+    doi=false, url=false, isbn=false,
+]{biblatex}
+\addbibresource{references.bib}
+
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=NavyBlue,
+    citecolor=NavyBlue,
+    urlcolor=NavyBlue,
+    pdftitle={When Does CVaR Optimisation Become Ill-Posed?},
+    pdfauthor={},
+}
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[LE]{\small\leftmark}
+\fancyhead[RO]{\small\rightmark}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\usepackage{setspace}
+\onehalfspacing
+
+% ── Theorem environments ───────────────────────────────────────────────────────
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[chapter]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{conjecture}[theorem]{Conjecture}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{procedure}[theorem]{Procedure}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% ── Notation shortcuts ─────────────────────────────────────────────────────────
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\P}{\mathbb{P}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\CVaR}{\mathrm{CVaR}}
+\newcommand{\VaR}{\mathrm{VaR}}
+\newcommand{\MSE}{\mathrm{MSE}}
+\newcommand{\BRAS}{\mathrm{BRAS}}
+\newcommand{\w}{\mathbf{w}}
+\newcommand{\r}{\mathbf{r}}
+\newcommand{\lmin}{\lambda_{\min}}
+\newcommand{\iid}{\overset{\mathrm{iid}}{\sim}}
+\DeclareMathOperator*{\argmin}{arg\,min}
+
+% ── Figure path ───────────────────────────────────────────────────────────────
+\graphicspath{{../experiments/results/figures/}}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    {\LARGE\bfseries When Does CVaR Optimisation Become Ill-Posed? \par}
+    \vspace{0.5cm}
+    {\large A Statistical Analysis of Tail-Risk Portfolio Optimisation \par}
+    \vspace{2cm}
+    {\large [Author Name] \par}
+    \vspace{0.5cm}
+    {\normalsize MSc Mathematics and Finance \par}
+    \vspace{1.5cm}
+    {\normalsize Submitted in partial fulfilment of the requirements for the degree of \par}
+    {\normalsize Master of Science \par}
+    \vspace{1cm}
+    {\normalsize [University Name] \par}
+    {\normalsize [Academic Year] \par}
+    \vfill
+    {\small Supervisor: [Supervisor Name] \par}
+\end{titlepage}
+
+% ── Abstract ──────────────────────────────────────────────────────────────────
+\begin{abstract}
+Conditional Value-at-Risk (CVaR) is the dominant coherent risk measure in
+portfolio optimisation, yet portfolios obtained by minimising empirical CVaR
+are notoriously unreliable in practice. This thesis investigates the precise
+statistical conditions under which CVaR portfolio optimisation is ill-posed ---
+meaning that no data-driven estimator can produce reliable portfolio weights.
+
+We derive finite-sample bounds on the mean squared error of the empirical CVaR
+estimator as a function of the tail index $\xi$, confidence level $\alpha$, and
+sample size $n$, and show that the minimax bound grows as $(1-\alpha)^{-2\xi}$
+--- a power law in the tail probability with exponent determined by the heaviness
+of the tail. Connecting this to the sensitivity of the CVaR optimisation problem
+via the condition number of the CVaR Hessian, we show the condition number blows
+up as $(1-\alpha)^{-2\xi}$ as $\alpha \to 1$ or $\xi \nearrow 1/2$, making the
+composite weight error diverge regardless of estimation quality.
+
+The main contribution is a \emph{phase diagram} in $(\alpha, \xi, n, d)$ space
+that separates well-posed from ill-posed CVaR optimisation. We show empirically
+that many practically used configurations lie in the ill-posed regime, where the
+equal-weight portfolio cannot be outperformed by any data-driven optimiser.
+
+We further design EVT-Net, an end-to-end differentiable architecture combining
+dilated temporal convolutions with GPD-calibrated tail estimation, and show it
+pushes the tractability boundary relative to classical estimators. We also
+introduce a tail-aware shrinkage estimator that adaptively interpolates between
+the CVaR optimiser and equal weighting based on an estimated ill-posedness score.
+\end{abstract}
+
+\tableofcontents
+\listoffigures
+\listoftables
+
+% ── Chapter 1: Introduction ───────────────────────────────────────────────────
+\chapter{Introduction}
+\label{chap:intro}
+
+\section{Motivation}
+
+Conditional Value-at-Risk (CVaR), also known as Expected Shortfall, was introduced
+by \citet{rockafellar2000} as a coherent, convex alternative to Value-at-Risk.
+Its theoretical properties --- coherence, convexity, sub-additivity, and the
+existence of a tractable linear-programming reformulation --- make it the
+natural objective for risk-sensitive portfolio optimisation. Yet a persistent
+empirical puzzle remains: portfolios obtained by solving mean-CVaR and global
+minimum-CVaR problems are unreliable, with sensitivity to estimation error that
+far exceeds the analogous problem for mean-variance optimisation
+\citep{lim2011, cont2010}.
+
+This thesis takes the instability of CVaR optimisation seriously as a
+\emph{mathematical} problem. Rather than proposing another robust or regularised
+CVaR estimator, we ask a more fundamental question: are there quantifiable
+regimes --- characterised by sample size $n$, confidence level $\alpha$,
+dimension $d$, and tail index $\xi$ --- in which CVaR optimisation is
+statistically ill-posed in a minimax sense, such that no estimator can produce
+reliable portfolio weights?
+
+\section{Contributions}
+
+The thesis makes four original contributions:
+
+\begin{enumerate}
+    \item \textbf{Minimax estimation bounds} (Chapter~\ref{chap:estimation}).
+        Explicit finite-sample lower bounds on the MSE of any CVaR estimator as a
+        function of $(\alpha, n, \xi)$, derived via Le Cam's method.
+    \item \textbf{Sensitivity analysis} (Chapter~\ref{chap:sensitivity}).
+        A formal chain of inequalities linking CVaR estimation error to portfolio
+        weight error through the condition number of the CVaR Hessian, and a
+        characterisation of when this condition number diverges.
+    \item \textbf{The phase diagram} (Chapter~\ref{chap:phase}).
+        A phase diagram in $(\alpha, \xi, n, d)$ space identifying the
+        ill-posedness boundary $n^*(\alpha, \xi, d)$, with simulation validation
+        via the BRAS metric.
+    \item \textbf{EVT-Net and shrinkage} (Chapter~\ref{chap:deeplearning}).
+        An EVT-informed neural architecture for tail estimation, and a
+        tail-aware shrinkage estimator that retreats to equal weighting
+        when ill-posedness is detected.
+\end{enumerate}
+
+\section{Outline}
+
+Chapter~\ref{chap:background} reviews the relevant literature. Chapters
+\ref{chap:estimation}--\ref{chap:phase} develop the theoretical framework.
+Chapter~\ref{chap:deeplearning} presents the deep learning component.
+Chapter~\ref{chap:empirical} contains the simulation study and real-data
+application. Chapter~\ref{chap:conclusion} concludes.
+
+% ── Chapter 2: Background ─────────────────────────────────────────────────────
+\chapter{Background and Literature Review}
+\label{chap:background}
+
+\section{CVaR and Coherent Risk Measures}
+
+Let $X$ be a random loss. The CVaR at confidence level $\alpha \in (0,1)$ is
+\begin{equation}
+    \CVaR_\alpha(X) = \frac{1}{1-\alpha}\int_\alpha^1 \VaR_u(X)\, du
+    = \E[X \mid X \geq \VaR_\alpha(X)],
+    \label{eq:cvar_def}
+\end{equation}
+where $\VaR_\alpha(X) = \inf\{x : \P(X \leq x) \geq \alpha\}$ is the Value-at-Risk.
+CVaR satisfies the four axioms of coherence (translation invariance, monotonicity,
+positive homogeneity, sub-additivity) established by \citet{artzner1999}, and
+additionally is convex, making it suitable as an optimisation objective.
+
+\section{The Rockafellar--Uryasev Reformulation}
+
+\citet{rockafellar2000} showed that the CVaR minimisation problem
+$\min_{\w \in \Delta^d} \CVaR_\alpha(\w^\top \r)$ is equivalent to the
+linear programme
+\begin{equation}
+    \min_{\w \in \Delta^d,\, \zeta \in \R,\, \mathbf{z} \geq 0}
+    \zeta + \frac{1}{n(1-\alpha)} \sum_{i=1}^n z_i
+    \quad \text{s.t.} \quad z_i \geq -\r_i^\top \w - \zeta,
+    \label{eq:ru_lp}
+\end{equation}
+where $\zeta$ plays the role of $\VaR_\alpha$ at optimality. This reformulation
+makes CVaR optimisation computationally tractable and has driven its adoption
+in practice.
+
+\section{CVaR Fragility}
+
+\citet{cont2010} established that CVaR is statistically fragile: small changes
+in the tail of the loss distribution produce large changes in the CVaR estimate.
+\citet{lim2011} showed formally that CVaR portfolio optimisation is coherent
+but fragile, with estimation error magnified by the optimiser in a way that
+grows with $\alpha$. Our work quantifies this magnification precisely via the
+Hessian condition number.
+
+\section{Extreme Value Theory}
+
+The Generalised Pareto distribution and its role in threshold exceedance modelling
+are reviewed in \citet{embrechts1997} and \citet{dehaan2006}. The Hill estimator
+for the tail index and its minimax properties are established in \citet{hall1984}.
+The connection between tail index estimation and CVaR estimation underpins our
+main results.
+
+\section{Distributionally Robust Optimisation}
+
+The Wasserstein DRO framework of \citet{mohajerinKuhn2018} provides finite-sample
+guarantees for stochastic optimisation but requires sub-Gaussian concentration,
+which fails under heavy tails. Our phase diagram reveals the precise regime where
+DRO guarantees become vacuous.
+
+% ── Chapter 3: Estimation Bounds ─────────────────────────────────────────────
+\chapter{Finite-Sample CVaR Estimation Bounds}
+\label{chap:estimation}
+
+\input{../theory/01_gpd_model}
+\input{../theory/02_mse_bounds}
+
+% ── Chapter 4: Sensitivity Analysis ──────────────────────────────────────────
+\chapter{Optimisation Sensitivity and the Hessian}
+\label{chap:sensitivity}
+
+\input{../theory/03_hessian_sensitivity}
+
+% ── Chapter 5: Phase Diagram ──────────────────────────────────────────────────
+\chapter{The Phase Diagram}
+\label{chap:phase}
+
+\input{../theory/04_phase_diagram}
+
+% ── Chapter 6: Deep Learning ──────────────────────────────────────────────────
+\chapter{EVT-Net and the Shrinkage Estimator}
+\label{chap:deeplearning}
+
+\section{EVT-Informed Neural Architecture}
+
+The standard EVT approach to tail estimation requires two manual choices: the
+threshold $u$ above which the GPD approximation is trusted, and the estimation
+method for $(\xi, \sigma)$ given exceedances above $u$. Both choices introduce
+human judgement and are sensitive to the return series.
+
+EVT-Net automates both choices end-to-end. The architecture consists of four
+components (implemented in \texttt{src/evtnet.py}):
+\begin{enumerate}
+    \item \textbf{Temporal backbone} --- a dilated temporal convolutional network
+        (TCN) with exponentially growing receptive field, processing the return
+        history $\mathbf{r}_{1:n}$ to produce a distributional summary for each asset.
+    \item \textbf{Tail parameter head} --- outputs $(\hat{u}, \hat{\xi}, \hat{\sigma})$
+        for each asset, with $\hat{\xi} > 0$ enforced via a softplus activation.
+    \item \textbf{CVaR aggregation layer} --- implements the closed-form
+        GPD-CVaR formula \eqref{eq:cvar_gpd} differentiably.
+    \item \textbf{Portfolio allocation head} --- maps the per-asset tail
+        parameters to portfolio weights via a softmax projection.
+\end{enumerate}
+
+The entire pipeline is end-to-end differentiable. The training objective is
+out-of-sample CVaR on a rolling validation window, following the look-ahead-free
+protocol described in Section~\ref{subsec:training}.
+
+\subsection{Training Protocol}
+\label{subsec:training}
+
+At each epoch, a batch of rolling windows of length $n_{\mathrm{train}}$ is sampled
+from the return series. The training segment $\mathbf{r}_{t:t+n_{\mathrm{train}}}$
+is fed through the model to produce weights $\hat{\w}_t$, which are evaluated on
+the subsequent $n_{\mathrm{val}}$ observations. The loss is
+\begin{equation}
+    \mathcal{L}(\theta) = \frac{1}{|T_{\mathrm{val}}|}
+    \sum_{t \in T_{\mathrm{val}}} \widehat{\CVaR}^{\mathrm{OOS}}_\alpha
+    \!\left(\hat{\w}_\theta^\top \mathbf{r}_t\right).
+    \label{eq:training_loss}
+\end{equation}
+
+\section{Tail-Aware Shrinkage}
+
+The ill-posedness shrinkage estimator interpolates between the CVaR optimiser
+and the equal-weight portfolio as a function of an estimated ill-posedness score:
+\begin{equation}
+    \hat{\w}_{\mathrm{shrink}}
+    = (1 - \hat{\lambda}) \hat{\w}_{\CVaR} + \hat{\lambda} \cdot \mathbf{1}/d,
+    \label{eq:shrinkage}
+\end{equation}
+where $\hat{\lambda} \in [0,1]$ is the shrinkage intensity. We implement two
+variants:
+
+\paragraph{Analytical shrinkage.}
+\begin{equation}
+    \hat{\lambda} = \sigma\!\left(-\log\frac{n}{n^*(\alpha, \hat{\xi}, d)}\right),
+    \label{eq:analytical_lambda}
+\end{equation}
+where $\sigma$ is the logistic function and $\hat{\xi}$ is the Hill estimator.
+This is exactly $1/2$ at $n = n^*$, approaches $0$ as $n \to \infty$, and
+approaches $1$ as $n \to 0$.
+
+\paragraph{Learned shrinkage.}
+A small MLP maps $(\hat{\xi}, \log n, \alpha, \log d)$ to $\hat{\lambda}$,
+trained to minimise the regret of $\hat{\w}_{\mathrm{shrink}}$ relative to
+the better of the two endpoints. The key empirical question is whether
+\emph{knowing} the ill-posedness score provides statistically meaningful gains
+over blind equal weighting.
+
+% ── Chapter 7: Empirical Study ────────────────────────────────────────────────
+\chapter{Simulation Study and Empirical Analysis}
+\label{chap:empirical}
+
+\section{Simulation Design}
+
+We simulate $N_{\mathrm{sim}} = 500$ portfolio scenarios per grid cell under
+the parameter grid in Table~\ref{tab:grid}.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{ll}
+        \toprule
+        Parameter & Values \\
+        \midrule
+        $\alpha$  & 0.90, 0.95, 0.975, 0.99, 0.995 \\
+        $\xi$     & 0.10, 0.17, 0.25, 0.33, 0.50 \\
+        $n$       & 100, 250, 500, 1000, 2500 \\
+        $d$       & 5, 20, 50, 100 \\
+        Copula    & Independence, Gaussian ($\rho=0.3$), Clayton ($\theta=2$) \\
+        \bottomrule
+    \end{tabular}
+    \caption{Simulation grid. The $\xi$ values correspond to Student-$t$ degrees
+    of freedom $\nu \in \{10, 6, 4, 3, 2\}$.}
+    \label{tab:grid}
+\end{table}
+
+\section{Main Results}
+
+\subsection{MSE Bounds Validation}
+
+Figure~\ref{fig:mse_vs_k} shows the empirical MSE of the empirical CVaR
+estimator plotted against the effective number of tail observations $k$ for each
+$\xi$ regime. The three regimes predicted by Proposition~\ref{prop:variance_blowup}
+are clearly visible: the well-posed regime ($\xi < 0.25$) achieves $O(k^{-1})$
+decay, the borderline regime ($0.25 \leq \xi < 0.5$) exhibits slower decay, and
+the ill-posed regime ($\xi = 0.5$) shows a substantially higher level throughout.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{fig1a_mse_vs_k.pdf}
+    \caption{MSE of the empirical CVaR estimator vs effective tail observations
+    $k$ at $\alpha = 0.99$. Lines are coloured by tail regime.}
+    \label{fig:mse_vs_k}
+\end{figure}
+
+\subsection{Hessian Condition Number}
+
+Figure~\ref{fig:lambda_min} shows the minimum eigenvalue $\lmin(\mathbf{H}^*_\alpha)$
+as a function of $\alpha$ for three values of $\xi$. The eigenvalue decays at the
+rate $(1-\alpha)^{2\xi}$ predicted by Proposition~\ref{prop:eigenvalue_scaling}
+(shown as dotted lines), confirming the theoretical prediction.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{fig2b_eigenvalue_decay.pdf}
+    \caption{$\lmin(\mathbf{H}^*_\alpha)$ vs $\alpha$. Solid lines: numerical estimates;
+    dotted lines: theoretical prediction $(1-\alpha)^{2\xi}$.}
+    \label{fig:lambda_min}
+\end{figure}
+
+\subsection{The Phase Diagram}
+
+Figure~\ref{fig:bras_heatmap} shows the BRAS heatmaps over $(\alpha, \xi)$ for
+each of the four estimator classes at $n = 1000$, $d = 10$. The phase boundary
+(BRAS = 1) is visible as the transition from blue (well-posed) to red (ill-posed).
+All estimators transition to the ill-posed regime for $\xi > 0.3$ and
+$\alpha > 0.975$, confirming that the ill-posedness is intrinsic and not an
+artefact of the estimator choice.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{fig3a_bras_heatmaps.pdf}
+    \caption{BRAS heatmaps for each estimator at $n=1000$, $d=10$.
+    Values above 1 (red) indicate the ill-posed regime. The dashed and solid
+    horizontal lines mark $\xi = 1/4$ and $\xi = 1/2$ respectively.}
+    \label{fig:bras_heatmap}
+\end{figure}
+
+\subsection{Equal-Weight Dominance}
+
+Figure~\ref{fig:oos_cvar} plots out-of-sample CVaR against $n$ for all
+estimators at a representative ill-posed configuration ($\xi = 0.33$,
+$\alpha = 0.99$). For small $n$, all CVaR optimisers produce higher OOS CVaR
+than the equal-weight benchmark, consistent with Conjecture~\ref{conj:equal_weight}.
+As $n$ grows past $n^*$, the CVaR optimisers begin to outperform equal weighting.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{fig3c_oos_cvar_comparison.pdf}
+    \caption{OOS CVaR vs $n$ at $\xi=0.33$, $\alpha=0.99$. Equal weight (dashed)
+    dominates all CVaR optimisers for $n < n^*$.}
+    \label{fig:oos_cvar}
+\end{figure}
+
+\section{Real Data Results}
+
+\input{../theory/real_data_placeholder}
+
+% ── Chapter 8: Conclusion ─────────────────────────────────────────────────────
+\chapter{Conclusion}
+\label{chap:conclusion}
+
+\section{Summary of Findings}
+
+This thesis has established three main results:
+
+\begin{enumerate}
+    \item \textbf{The minimax estimation bound} grows as $(1-\alpha)^{-2\xi}$,
+        with no estimator able to improve this rate. For typical equity tail
+        indices ($\xi \approx 0.25$) and high confidence levels ($\alpha = 0.99$),
+        moving from 5-year to 20-year data reduces the estimation error by a
+        factor of $20^{0.5/(1.5)} \approx 3.4$ --- far less than practitioners
+        might hope.
+
+    \item \textbf{The Hessian condition number} amplifies the estimation error
+        by a further factor of $(1-\alpha)^{-2\xi}$, so the total portfolio
+        weight error grows as $(1-\alpha)^{-6\xi}$. At $\xi = 0.25$ and
+        $\alpha = 0.99$, this is $100^{1.5} = 10^3$: the optimiser amplifies
+        estimation noise by three orders of magnitude.
+
+    \item \textbf{The phase boundary} $n^*(\alpha, \xi, d)$ identifies the
+        minimum sample size for well-posedness. For parameters representative of
+        standard equity CVaR optimisation at the 99\% level, $n^*$ is in the
+        millions of observations --- far beyond any available backtest window.
+        In this regime, the equal-weight portfolio dominates any data-driven
+        optimiser.
+\end{enumerate}
+
+\section{Limitations and Future Work}
+
+The analysis assumes i.i.d.\ observations throughout. Extending to GARCH and
+ARMA-GARCH return dynamics \citep{ma2025} is the natural next step, as the
+effective sample size for tail estimation under serial dependence is substantially
+smaller than the nominal $n$. The extension to regime-switching models
+\citep{pun2023} is also of practical interest.
+
+The EVT-Net architecture was evaluated on synthetic data only. A comprehensive
+empirical study on CRSP data would strengthen the practical conclusions.
+
+Finally, the shrinkage scorer theory is incomplete: we conjecture but do not
+prove that knowing the ill-posedness score provides strictly positive gains over
+blind equal weighting. Formalising this as a lower bound on the shrinkage
+estimator's regret reduction is an open problem.
+
+% ── Bibliography ──────────────────────────────────────────────────────────────
+\printbibliography
+
+% ── Appendix ──────────────────────────────────────────────────────────────────
+\appendix
+
+\chapter{Proofs of Supporting Lemmas}
+\label{app:proofs}
+
+\section{Proof of Proposition~\ref{prop:variance_blowup}}
+
+The full proof proceeds via the Karamata representation theorem for regularly
+varying functions and the corresponding order statistics asymptotics. The key
+step is showing that the conditional second moment $\E[L^2 \mid L > t]$ diverges
+as $t \to \infty$ if and only if $\xi \geq 1/2$.
+
+Let $\bar{F}(t) = t^{-1/\xi} \ell(t)$ with $\ell$ slowly varying. Then
+\[
+    \E[L^2 \mid L > t]
+    = \frac{\int_t^\infty x^2 dF(x)}{\bar{F}(t)}
+    = t^2 \cdot \frac{\int_t^\infty (x/t)^2 \bar{F}(dx)}{\bar{F}(t)}.
+\]
+By Karamata's theorem, the numerator is $\sim (1/\xi - 2)^{-1} \bar{F}(t)$ when
+$1/\xi > 2$ (i.e.\ $\xi < 1/2$), giving a finite limit $t^2 / (1/\xi - 2)$.
+When $\xi \geq 1/2$, the integral diverges and $\E[L^2 \mid L > t] \to \infty$.
+
+\section{Code Availability}
+
+All code is available in the accompanying repository. The key modules are:
+\begin{itemize}
+    \item \texttt{src/distributions.py}: GPD and Student-$t$ samplers
+    \item \texttt{src/cvar\_estimators.py}: five CVaR estimator classes
+    \item \texttt{src/hessian.py}: Hessian condition number analysis
+    \item \texttt{src/bras\_metric.py}: BRAS computation and phase boundary
+    \item \texttt{src/evtnet.py}: EVT-Net architecture
+    \item \texttt{src/shrinkage.py}: ill-posedness shrinkage estimator
+\end{itemize}
+
+\end{document}

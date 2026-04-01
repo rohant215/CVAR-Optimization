@@ -1,0 +1,85 @@
+% Theory Chapter 1: The Generalised Pareto Return Model
+% Covers the GPD parameterisation, the closed-form CVaR expression,
+% and the three tail regimes that organise the rest of the analysis.
+
+\section{The Generalised Pareto Return Model}
+\label{sec:gpd_model}
+
+\subsection{Pareto Tails and the Fr\'{e}chet Domain}
+
+We model portfolio losses $L = -r$ where the return distribution belongs to the
+Fr\'{e}chet maximum domain of attraction. The tail of $F$ satisfies
+\begin{equation}
+    \bar{F}(x) = \mathbb{P}(L > x) \sim L(x) \cdot x^{-1/\xi}, \qquad x \to \infty,
+    \label{eq:pareto_tail}
+\end{equation}
+where $\xi > 0$ is the \emph{tail index} and $L$ is a slowly varying function.
+By the Pickands--Balkema--de Haan theorem, exceedances above a sufficiently high
+threshold $u$ are approximately GPD distributed:
+\begin{equation}
+    \mathbb{P}(L - u > y \mid L > u) \approx H_{\xi,\sigma}(y)
+    = 1 - \left(1 + \frac{\xi y}{\sigma}\right)^{-1/\xi}_+, \qquad y \geq 0,
+    \label{eq:gpd}
+\end{equation}
+where $\sigma > 0$ is the scale parameter at threshold $u$.
+
+\subsection{Correspondence with the Student-$t$ Distribution}
+
+Equity return distributions are well-approximated empirically by a Student-$t$
+with $\nu \approx 4$--$6$ degrees of freedom \citep{embrechts1997}. The tail index
+of a $t_\nu$ distribution is $\xi = 1/\nu$, so the empirically relevant range is
+$\xi \in (0.17, 0.25)$ for standard equity portfolios. This places most practical
+applications in the ``borderline'' regime defined below.
+
+\subsection{Closed-Form CVaR under the GPD Approximation}
+\label{subsec:gpd_cvar}
+
+Let $p_u = \mathbb{P}(L > u)$ denote the exceedance probability at threshold $u$.
+Given the GPD approximation \eqref{eq:gpd}, the VaR and CVaR at level $\alpha > 1 - p_u$
+admit closed-form expressions. First, the quantile function gives
+\begin{equation}
+    \mathrm{VaR}_\alpha = u + \frac{\sigma}{\xi}\left[
+        \left(\frac{1-\alpha}{p_u}\right)^{-\xi} - 1
+    \right].
+    \label{eq:var_gpd}
+\end{equation}
+Integrating the tail above $\mathrm{VaR}_\alpha$ yields
+\begin{equation}
+    \boxed{
+    \mathrm{CVaR}_\alpha = \mathrm{VaR}_\alpha +
+    \frac{\sigma + \xi(\mathrm{VaR}_\alpha - u)}{1 - \xi},
+    }
+    \label{eq:cvar_gpd}
+\end{equation}
+valid for $\xi < 1$. When $\xi \geq 1$, the mean of the distribution does not
+exist and $\mathrm{CVaR}_\alpha = +\infty$ for all $\alpha$. When $\xi \geq 1/2$,
+the variance of the distribution may still exist but, as we show in
+Section~\ref{sec:mse_bounds}, the variance of the CVaR \emph{estimator} diverges.
+
+\subsection{Three Regimes}
+\label{subsec:regimes}
+
+The analysis throughout this thesis is organised around three regimes
+distinguished by the tail index $\xi$:
+
+\begin{description}
+    \item[\textbf{Well-posed} ($\xi < 1/4$)] Finite fourth moment. The empirical
+        CVaR estimator achieves variance $O(k^{-1})$ and standard CLT-based
+        inference applies. This corresponds to $t_\nu$ distributions with $\nu > 4$.
+
+    \item[\textbf{Borderline} ($1/4 \leq \xi < 1/2$)] Finite variance but infinite
+        fourth moment. The CVaR estimator variance degrades to $O(k^{-(1-\xi)/\xi})$,
+        slower than $O(k^{-1})$. The equity market benchmark of $\nu \approx 4$ sits
+        exactly at $\xi = 1/4$, the boundary of this regime.
+
+    \item[\textbf{Absolutely ill-posed} ($\xi \geq 1/2$)] Infinite variance of the
+        CVaR estimator for any finite sample size (Conjecture~1). Practically
+        relevant for cryptocurrency portfolios and leveraged single-stock positions.
+\end{description}
+
+\begin{remark}
+    The threshold $\xi = 1/4$ at which the regime changes is not arbitrary; it is
+    the exact value at which the classical $\sqrt{n}$-CLT for the CVaR estimator
+    breaks down and the variance begins to diverge faster than $O(1/k)$.
+    Proposition~\ref{prop:variance_blowup} makes this precise.
+\end{remark}

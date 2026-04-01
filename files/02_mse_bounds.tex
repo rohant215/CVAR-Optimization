@@ -1,0 +1,131 @@
+% Theory Chapter 2: Finite-Sample MSE Bounds for CVaR Estimation
+% Contains the main estimation result: variance decomposition, regime-dependent
+% rates, and the Le Cam minimax lower bound.
+
+\section{Finite-Sample MSE Bounds}
+\label{sec:mse_bounds}
+
+\subsection{Setup and Notation}
+
+Let $L_1, \ldots, L_n \overset{\text{iid}}{\sim} F$ with $F$ in the Fr\'{e}chet domain,
+tail index $\xi > 0$. The empirical CVaR estimator at level $\alpha$ is
+\begin{equation}
+    \widehat{\mathrm{CVaR}}_\alpha
+    = -\frac{1}{k} \sum_{i=1}^{k} L_{(n-i+1)},
+    \qquad k = \lfloor n(1-\alpha) \rfloor,
+    \label{eq:empirical_cvar}
+\end{equation}
+where $L_{(1)} \leq \cdots \leq L_{(n)}$ are the order statistics. The quantity
+$k$ is the \emph{effective number of tail observations}: the number of data points
+contributing to the CVaR estimate. All asymptotic statements are with $k \to \infty$
+and $k/n \to 1 - \alpha$.
+
+The MSE decomposes as
+\begin{equation}
+    \mathrm{MSE}(\widehat{\mathrm{CVaR}}_\alpha)
+    = \underbrace{\mathrm{Var}(\widehat{\mathrm{CVaR}}_\alpha)}_{\text{statistical variance}}
+    + \underbrace{\mathrm{Bias}^2(\widehat{\mathrm{CVaR}}_\alpha)}_{\text{tail extrapolation bias}}.
+    \label{eq:mse_decomp}
+\end{equation}
+
+\subsection{Variance Term: Regime-Dependent Blowup}
+\label{subsec:variance}
+
+\begin{proposition}[Variance scaling by regime]
+\label{prop:variance_blowup}
+Under regular variation with tail index $\xi$, the variance of the empirical
+CVaR estimator satisfies
+\begin{equation}
+    \mathrm{Var}(\widehat{\mathrm{CVaR}}_\alpha) \asymp
+    \begin{cases}
+        O(k^{-1})                  & \xi < 1/2, \\[4pt]
+        O(k^{-1} \log k)           & \xi = 1/2, \\[4pt]
+        O\!\left(k^{-(1-\xi)/\xi}\right) & \xi > 1/2.
+    \end{cases}
+    \label{eq:variance_regimes}
+\end{equation}
+For $\xi \geq 1/2$, the second conditional moment of $L$ given $L > \mathrm{VaR}_\alpha$
+does not exist, so the variance in the strict sense is infinite.
+\end{proposition}
+
+\begin{proof}[Proof sketch]
+    The variance of the sample mean of the $k$ largest order statistics depends on
+    the second moment of $F$ in the upper tail. Under regular variation with index
+    $1/\xi$, the conditional second moment $\mathbb{E}[L^2 \mid L > t]$ grows as $t^{2\xi}$
+    as $t \to \infty$. For $\xi < 1/2$ this is $o(t)$ and the CLT applies with rate
+    $k^{-1/2}$. For $\xi = 1/2$ a logarithmic correction enters through the slowly
+    varying component. For $\xi > 1/2$, $\mathbb{E}[L^2 \mid L > t] \to \infty$ and
+    no finite-variance CLT holds; the rate $k^{-(1-\xi)/\xi}$ follows from
+    the self-normalised CLT for heavy-tailed sums \citep[Chapter 4]{embrechts1997}.
+\end{proof}
+
+\subsection{Bias Term: Tail Extrapolation Error}
+
+When $\alpha$ exceeds the empirical range of the data (the \emph{extreme scenario}),
+the empirical CVaR estimator requires extrapolation beyond the largest observation.
+The EVT-based GPD estimator controls this via the second-order regular variation
+parameter $\rho < 0$ governing the rate of GPD approximation:
+\begin{equation}
+    \mathrm{Bias}\!\left(\widehat{\mathrm{CVaR}}^{\mathrm{GPD}}_\alpha\right)
+    = O\!\left(\left(\frac{k}{n}\right)^{-\rho}\right),
+    \label{eq:gpd_bias}
+\end{equation}
+where the positive exponent $-\rho > 0$ ensures the bias decreases as $k/n \to 0$
+more slowly (i.e.\ as we use a higher threshold). This is the standard second-order
+bias for extreme value estimators \citep{dehaan2006}. The bias-variance tradeoff
+in $k$ is examined numerically in Notebook~01.
+
+\subsection{Minimax Lower Bound}
+\label{subsec:lower_bound}
+
+The following theorem establishes that the upper bounds in \eqref{eq:variance_regimes}
+are essentially tight and cannot be improved by any estimator.
+
+\begin{theorem}[Minimax lower bound for CVaR estimation]
+\label{thm:minimax}
+Fix $0 < \xi_0 < \xi_1 < 1$. For any estimator $\hat{C}$ based on $n$ observations,
+\begin{equation}
+    \inf_{\hat{C}} \sup_{\xi \in [\xi_0, \xi_1]}
+    \mathbb{E}\!\left[\left(\hat{C} - \mathrm{CVaR}_\alpha\right)^2\right]
+    \geq C \cdot k^{-2\xi/(2\xi+1)} \cdot \left(\frac{1}{1-\alpha}\right)^{2\xi},
+    \label{eq:minimax_lower_bound}
+\end{equation}
+where $C > 0$ depends only on $(\xi_0, \xi_1)$.
+\end{theorem}
+
+\begin{proof}[Proof sketch via Le Cam's method]
+    We construct a two-point least-favourable prior at GPD parameters
+    $(\xi, \sigma)$ and $(\xi + \delta_n, \sigma)$ for a sequence $\delta_n \to 0$.
+    The total variation distance between the two $n$-sample likelihoods is bounded
+    by the Kullback--Leibler divergence via Pinsker's inequality. Choosing
+    $\delta_n = k^{-\xi/(2\xi+1)}$ balances the KL bound against the separation
+    of the two CVaR values, yielding the rate $k^{-2\xi/(2\xi+1)}$. The
+    $(1-\alpha)^{-2\xi}$ factor arises from the sensitivity of the GPD-CVaR
+    formula \eqref{eq:cvar_gpd} to perturbations in $\xi$ as $\alpha \to 1$;
+    see \citet{tsybakov2009} for the Le Cam machinery.
+\end{proof}
+
+\begin{corollary}
+    The factor $(1-\alpha)^{-2\xi}$ is the key structural result of Theorem~\ref{thm:minimax}.
+    For $\xi = 0.3$ and $\alpha = 0.99$ versus $\alpha = 0.95$:
+    \[
+        \frac{(1-0.99)^{-2 \times 0.3}}{(1-0.95)^{-2 \times 0.3}}
+        = \left(\frac{0.05}{0.01}\right)^{0.6} = 5^{0.6} \approx 3.34.
+    \]
+    Moving from the 95\% to the 99\% CVaR increases the minimax estimation error
+    by a factor of approximately 3.3, independently of the sample size.
+\end{corollary}
+
+\subsection{Conjecture 1: Absolute Ill-Posedness at $\xi \geq 1/2$}
+
+\begin{conjecture}[CVaR estimation divergence]
+\label{conj:divergence}
+    For distributions in the Fr\'{e}chet domain with tail index $\xi \geq 1/2$,
+    the variance of the empirical CVaR estimator is infinite for any finite $n$
+    and any $\alpha < 1$. Consequently, no unbiased estimator has finite MSE
+    in this regime.
+\end{conjecture}
+
+Proposition~\ref{prop:variance_blowup} establishes the $\xi > 1/2$ case. The
+boundary $\xi = 1/2$ requires a careful treatment of the logarithmic correction
+and is the subject of ongoing work.

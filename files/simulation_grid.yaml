@@ -1,0 +1,58 @@
+# Parameter grid for the CVaR ill-posedness simulation study.
+# All scripts read from this file via experiments/config.py so that
+# the grid definition lives in exactly one place.
+
+grid:
+  alpha:  [0.90, 0.95, 0.975, 0.99, 0.995]
+  xi:     [0.10, 0.17, 0.25, 0.33, 0.50]   # 1/nu for Student-t; xi=0.5 is absolutely ill-posed
+  n:      [100, 250, 500, 1000, 2500]
+  d:      [5, 20, 50, 100]
+
+quick_grid:   # --quick flag in every script
+  alpha:  [0.90, 0.95, 0.99]
+  xi:     [0.10, 0.25, 0.50]
+  n:      [100, 500]
+  d:      [5, 10]
+
+dependence:
+  copulas: ["independence", "gaussian", "clayton"]
+  clayton_param: 2.0   # lower tail dependence parameter
+
+simulation:
+  n_sim:         500    # replicates per grid cell
+  n_sim_quick:   50
+  n_ref:         50000  # reference sample size for ground-truth w*
+  rng_seed:      42
+
+evtnet:
+  hidden_dim:    64
+  n_tcn_layers:  4
+  n_epochs:      100
+  lr:            0.001
+  train_window:  200
+  val_window:    50
+  batch_size:    16
+  patience:      15
+
+shrinkage:
+  hidden:        32
+  n_epochs:      200
+  lr:            0.0005
+  batch_size:    64
+  n_per_cell:    30     # training examples per (xi, alpha, n) cell
+
+hessian:
+  bandwidths:    [0.01, 0.02, 0.05]
+  n_sim:         100
+
+real_data:
+  alpha:         0.95
+  train_window:  252    # one trading year
+  max_assets:    30
+
+paths:
+  raw:     results/raw
+  figures: results/figures
+  tables:  results/tables
+  models:  results/models
+  logs:    results/logs
